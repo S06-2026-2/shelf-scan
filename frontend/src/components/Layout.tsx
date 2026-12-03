@@ -1,10 +1,11 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { usuarioAtual } from '../mocks/usuario'
 import { Logo } from './Logo'
 import './Layout.css'
 
 const LINKS = [
   { para: '/estante', rotulo: 'Estante' },
+  { para: '/emprestimos', rotulo: 'Empréstimos' },
   { para: '/perfil', rotulo: 'Perfil' },
 ]
 
@@ -12,9 +13,10 @@ export function Layout() {
   return (
     <div className="layout">
       <aside className="layout-menu">
-        <div className="layout-marca">
+        {/* O logo leva à página inicial */}
+        <Link to="/" className="layout-marca">
           <Logo tamanho={30} />
-        </div>
+        </Link>
         <nav aria-label="Principal" className="layout-navegacao">
           {LINKS.map((link) => (
             <NavLink

@@ -1,5 +1,13 @@
 export type StatusLeitura = 'lendo' | 'lido' | 'quero-ler' | 'emprestado'
 
+// O status que a pessoa escolhe; "emprestado" é calculado pelo banco
+export type StatusDaLeitura = Exclude<StatusLeitura, 'emprestado'>
+
+export interface LeituraDoLivro {
+  status: StatusDaLeitura
+  paginaAtual?: number
+}
+
 export interface Livro {
   id: string
   titulo: string
@@ -28,7 +36,7 @@ export interface NovoLivro {
   genero?: string
   sinopse?: string
   paginas?: number
-  status: Exclude<StatusLeitura, 'emprestado'>
+  status: StatusDaLeitura
   paginaAtual?: number
 }
 
@@ -42,6 +50,21 @@ export interface DetalhesDoLivro {
   paginas?: number
   sinopse?: string
   tags: string[]
+  leitura: LeituraDoLivro
+  // só quando o livro está emprestado agora; devolverAte no formato aaaa-mm-dd
+  emprestimo?: { para: string; devolverAte: string }
+}
+
+// O formulário de edição: texto vazio e lista vazia apagam o dado; sem páginas, o total sai.
+export interface EdicaoDoLivro {
+  titulo: string
+  autores: string[]
+  editora: string
+  volume: string
+  isbn: string
+  paginas?: number
+  generos: string[]
+  sinopse: string
 }
 
 // O que a IA completou no livro, para o aviso da estante.

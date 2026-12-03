@@ -1,5 +1,5 @@
 .detalhes-livro {
-  width: min(520px, calc(100vw - 32px));
+  width: min(560px, calc(100vw - 32px));
   padding: 24px;
   color: inherit;
   background: var(--surface);
@@ -52,4 +52,68 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.detalhes-livro-emprestimo {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--status-loan-bg);
+  color: var(--status-loan);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.detalhes-livro-leitura {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 18px;
+  margin: 0 0 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.detalhes-livro-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.detalhes-livro-opcoes label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+
+.detalhes-livro-formulario {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 0 0 8px;
+}
+
+.detalhes-livro-confirmacao p {
+  margin: 0 0 16px;
+}
+
+.detalhes-livro-erro {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--status-loan-bg);
+  color: var(--status-loan);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .detalhes-livro-formulario {
+    grid-template-columns: 1fr;
+  }
 }

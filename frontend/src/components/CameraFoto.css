@@ -1,0 +1,53 @@
+.camera {
+  width: min(720px, calc(100vw - 32px));
+  padding: 20px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+}
+
+.camera::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.camera h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+
+.camera-dica {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.camera-video {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  border-radius: var(--radius-md);
+  background: #000;
+  object-fit: contain;
+}
+
+.camera-video[hidden] {
+  display: none;
+}
+
+.camera-erro {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--status-loan-bg);
+  color: var(--status-loan);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.camera-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}

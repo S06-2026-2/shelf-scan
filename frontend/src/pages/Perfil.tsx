@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { modoDemonstracao } from '../api/banco'
 import { CartaoTelegram } from '../components/CartaoTelegram'
 import { useLivros } from '../estado/LivrosContext'
-import { amigosIniciais, bibliotecasIniciais, pedidosIniciais } from '../mocks/social'
+import { useAmizades } from '../estado/useAmizades'
+import { bibliotecasIniciais } from '../mocks/social'
 import { usuarioAtual } from '../mocks/usuario'
-import type { Pessoa } from '../tipos/social'
+import { AdicionarAmigo } from './perfil/AdicionarAmigo'
 import { Amigos } from './perfil/Amigos'
 import { Bibliotecas } from './perfil/Bibliotecas'
 import { Recomendacoes } from './perfil/Recomendacoes'
@@ -12,18 +14,9 @@ import './Perfil.css'
 
 export function Perfil() {
   const { livros } = useLivros()
-  const [pedidos, setPedidos] = useState(pedidosIniciais)
-  const [amigos, setAmigos] = useState(amigosIniciais)
+  // Amigos e pedidos vêm do banco (no modo demonstração, dos exemplos); bibliotecas continuam de exemplo
+  const { amigos, recebidos, enviados, sugestoes, erro: erroDasAmizades, aceitar, recusar, pedir } = useAmizades()
   const [bibliotecas, setBibliotecas] = useState(bibliotecasIniciais)
-
-  function aceitar(pessoa: Pessoa) {
-    setPedidos((atuais) => atuais.filter((pedido) => pedido.id !== pessoa.id))
-    setAmigos((atuais) => [pessoa, ...atuais])
-  }
-
-  function recusar(pessoa: Pessoa) {
-    setPedidos((atuais) => atuais.filter((pedido) => pedido.id !== pessoa.id))
-  }
 
   function entrarNaBiblioteca(id: string) {
     setBibliotecas((atuais) =>
@@ -61,8 +54,14 @@ export function Perfil() {
 
       <CartaoTelegram usuarioId={usuarioAtual.id} />
 
-      <SolicitacoesAmizade pedidos={pedidos} aoAceitar={aceitar} aoRecusar={recusar} />
+      {erroDasAmizades && (
+        <p className="perfil-erro" role="alert">
+          {erroDasAmizades}
+        </p>
+      )}
+      <SolicitacoesAmizade pedidos={recebidos} aoAceitar={aceitar} aoRecusar={recusar} />
       <Amigos amigos={amigos} />
+      {!modoDemonstracao && <AdicionarAmigo sugestoes={sugestoes} enviados={enviados} aoPedir={pedir} />}
       <Bibliotecas bibliotecas={bibliotecas} aoEntrar={entrarNaBiblioteca} />
       <Recomendacoes />
     </div>

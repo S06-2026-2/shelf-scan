@@ -6,6 +6,8 @@ export interface LivrosContextoValor {
   carregando: boolean
   erro: string | null
   recarregar: () => void
+  // depois de editar, excluir, emprestar ou devolver: busca a estante de novo, sem mostrar "Carregando…"
+  sincronizar: () => Promise<void>
   adicionarLivro: (livro: NovoLivro) => Promise<void>
   // ids dos livros que a IA está completando agora
   enriquecendo: ReadonlySet<string>

@@ -11,14 +11,30 @@ interface Propriedades {
 }
 
 export function CartaoLivro({ livro, enriquecendo = false, onDetalhes }: Propriedades) {
+  const capa = (
+    <>
+      <CapaLivro titulo={livro.titulo} autor={livro.autor} cor={livro.cor} />
+      <span className="cartao-livro-selo">
+        <SeloStatus status={livro.status} />
+      </span>
+    </>
+  )
+
   return (
     <article className="cartao-livro">
-      <div className="cartao-livro-capa">
-        <CapaLivro titulo={livro.titulo} autor={livro.autor} cor={livro.cor} />
-        <span className="cartao-livro-selo">
-          <SeloStatus status={livro.status} />
-        </span>
-      </div>
+      {/* Com onDetalhes, a capa também abre os detalhes (além do botão "Detalhes") */}
+      {onDetalhes ? (
+        <button
+          type="button"
+          className="cartao-livro-capa clicavel"
+          onClick={onDetalhes}
+          aria-label={`Ver detalhes de ${livro.titulo}`}
+        >
+          {capa}
+        </button>
+      ) : (
+        <div className="cartao-livro-capa">{capa}</div>
+      )}
 
       <h3 className="cartao-livro-titulo">{livro.titulo}</h3>
       <p className="cartao-livro-autor">{livro.autor}</p>

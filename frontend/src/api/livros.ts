@@ -1,10 +1,17 @@
-import type { DetalhesDoLivro, Livro, NovoLivro, ResumoDoEnriquecimento } from '../tipos/livro'
+import type {
+  DetalhesDoLivro,
+  EdicaoDoLivro,
+  LeituraDoLivro,
+  Livro,
+  NovoLivro,
+  ResumoDoEnriquecimento,
+} from '../tipos/livro'
+import { chamar, comJson, rotaDoUsuario } from './banco'
 import {
-  MENSAGEM_BANCO_FORA,
   converterDetalhes,
   converterEnriquecimento,
   converterResumo,
-  mensagemDoErro,
+  montarAtualizacao,
   montarCorpo,
   type EnriquecimentoDoContrato,
   type EstanteDoContrato,
@@ -12,36 +19,11 @@ import {
   type LivroResumoDoContrato,
 } from './livrosContrato'
 
-// Endereço do database-service já com o prefixo da API (em desenvolvimento: /api/v1, que o Vite repassa
-// para http://localhost:8321). Sem ele, ou sem o id do usuário, a estante é de exemplo (modo demonstração).
-// Contrato: docs/api/database-service.md
-const URL_BANCO: string | undefined = import.meta.env.VITE_DATABASE_API_URL
-const ID_DO_USUARIO: string | undefined = import.meta.env.VITE_USUARIO_ID
-
-export const modoDemonstracao = !URL_BANCO || !ID_DO_USUARIO
-
-const LIMITE_MS = 15_000
+// Quem já importava daqui continua funcionando
+export { modoDemonstracao } from './banco'
 
 // O enriquecimento consulta catálogos e o modelo (até 6 rodadas): leva bem mais que uma consulta comum.
 const LIMITE_ENRIQUECIMENTO_MS = 90_000
-
-async function chamar(caminho: string, opcoes: RequestInit = {}, limiteMs = LIMITE_MS): Promise<Response> {
-  let resposta: Response
-  try {
-    resposta = await fetch(`${URL_BANCO}${caminho}`, {
-      ...opcoes,
-      signal: AbortSignal.timeout(limiteMs),
-    })
-  } catch {
-    throw new Error(MENSAGEM_BANCO_FORA)
-  }
-
-  if (!resposta.ok) {
-    const corpoDoErro: unknown = await resposta.json().catch(() => null)
-    throw new Error(mensagemDoErro(resposta.status, corpoDoErro))
-  }
-  return resposta
-}
 
 // Livros da estante padrão do usuário (a que nasce com ele, "Minha estante").
 export async function listarLivros(usuarioId: string): Promise<Livro[]> {
@@ -88,4 +70,29 @@ export async function enriquecerLivro(
   )
   const dados: EnriquecimentoDoContrato = await resposta.json()
   return converterEnriquecimento(dados)
+}
+
+function rotaDoLivro(usuarioId: string, livroId: string): string {
+  return `${rotaDoUsuario(usuarioId)}/livro/${encodeURIComponent(livroId)}`
+}
+
+// PATCH: campo vazio apaga o dado no banco
+export async function editarLivro(usuarioId: string, livroId: string, edicao: EdicaoDoLivro): Promise<void> {
+  await chamar(rotaDoLivro(usuarioId, livroId), comJson('PATCH', montarAtualizacao(edicao)))
+}
+
+// PUT da leitura do dono. "Lido" vai para a última página e "quero ler" volta à página 0; o banco ajusta sozinho.
+export async function mudarLeitura(usuarioId: string, livroId: string, leitura: LeituraDoLivro): Promise<void> {
+  await chamar(
+    `${rotaDoLivro(usuarioId, livroId)}/leitura`,
+    comJson('PUT', {
+      status: leitura.status,
+      paginaAtual: leitura.status === 'lendo' ? leitura.paginaAtual : undefined,
+    }),
+  )
+}
+
+// O banco recusa (409) excluir um livro emprestado; a mensagem dele vai para a tela
+export async function excluirLivro(usuarioId: string, livroId: string): Promise<void> {
+  await chamar(rotaDoLivro(usuarioId, livroId), { method: 'DELETE' })
 }

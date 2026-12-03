@@ -4,6 +4,7 @@ import type { EstadoDaLeitura, LeituraDaFoto } from '../api/ocrContrato'
 import { Passos } from '../components/Passos'
 import { useLivros } from '../estado/LivrosContext'
 import type { NovoLivro } from '../tipos/livro'
+import { numeroOpcional, opcional, separarLista } from '../utilitarios/formulario'
 import './ConfirmarLivro.css'
 
 interface EstadoConfirmacao {
@@ -34,24 +35,6 @@ function lerEstado(estado: unknown): EstadoConfirmacao | null {
   if (typeof estado !== 'object' || estado === null) return null
   const { leitura, imagem } = estado as Partial<EstadoConfirmacao>
   return leitura && imagem instanceof Blob ? { leitura, imagem } : null
-}
-
-function opcional(texto: string): string | undefined {
-  const limpo = texto.trim()
-  return limpo === '' ? undefined : limpo
-}
-
-// Campos <input type="number"> devolvem "" quando vazios ou inválidos.
-function numeroOpcional(texto: string): number | undefined {
-  return texto.trim() === '' ? undefined : Number(texto)
-}
-
-// "Machado de Assis, Fulano" vira ["Machado de Assis", "Fulano"].
-function separarAutores(texto: string): string[] {
-  return texto
-    .split(/[,;]/)
-    .map((nome) => nome.trim())
-    .filter((nome) => nome !== '')
 }
 
 export function ConfirmarLivro() {
@@ -101,7 +84,7 @@ function Formulario({ leitura, imagem }: EstadoConfirmacao) {
     try {
       await adicionarLivro({
         titulo: titulo.trim(),
-        autores: separarAutores(autor),
+        autores: separarLista(autor),
         volume: opcional(volume),
         editora: opcional(editora),
         textoBruto: opcional(textoBruto),

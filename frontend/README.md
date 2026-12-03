@@ -28,12 +28,14 @@ Abra **http://localhost:5173**. A página recarrega sozinha quando um arquivo mu
 
 | Rota | Tela |
 |---|---|
-| `/perfil` | Perfil: números, cartão "Avisos no Telegram", solicitações de amizade, amigos, bibliotecas e recomendações |
-| `/estante` | Grade de livros com filtros por status de leitura |
-| `/estante/adicionar` | Captura da foto do livro (OCR) |
+| `/` | Página inicial: apresentação do Shelf Scan, fora do layout com menu |
+| `/perfil` | Perfil: números, cartão "Avisos no Telegram", solicitações de amizade, amigos, adicionar amigo, bibliotecas e recomendações |
+| `/estante` | Grade de livros com filtros por status de leitura. A capa (ou "Detalhes") abre o painel do livro: editar, leitura (status e página), emprestar/registrar devolução, excluir e "Completar com IA" |
+| `/estante/adicionar` | Captura da foto do livro (OCR): arquivo, arrastar ou **tirar foto com a câmera** |
 | `/estante/adicionar/confirmar` | Confirmação dos dados reconhecidos antes de salvar |
+| `/emprestimos` | Empréstimos ativos: o que emprestei (com "Registrar devolução") e o que peguei emprestado, com o prazo |
 
-A raiz (`/`) e rotas desconhecidas levam ao perfil. A tela de confirmação só funciona vindo da captura; abrir o endereço direto volta para a captura.
+Rotas desconhecidas levam à página inicial. A câmera ao vivo só funciona em `localhost` ou HTTPS; fora disso (celular pelo IP da rede), o botão abre o app da câmera do celular. A tela de confirmação só funciona vindo da captura; abrir o endereço direto volta para a captura.
 
 ## O que é real e o que é exemplo
 
@@ -41,7 +43,9 @@ A raiz (`/`) e rotas desconhecidas levam ao perfil. A tela de confirmação só 
 |---|---|
 | Conexão do Telegram (cartão no perfil) | **Real**: chama o `notification-service` |
 | Estante e "Salvar na estante" | **Real** quando `VITE_DATABASE_API_URL` e `VITE_USUARIO_ID` estão definidas (chama o `database-service`); senão, **exemplo** em memória |
-| Amigos, solicitações, bibliotecas, recomendações | **Exemplo**, em memória (recarregar a página volta ao início): a API ainda não tem essas relações |
+| Amigos, solicitações e "Adicionar amigo" | **Real** com o banco configurado (`/amigo`, `/solicitacao-amizade`, `GET /usuario`); senão, **exemplo** em memória |
+| Editar, leitura, excluir, emprestar e devolver (painel do livro) e a tela Empréstimos | **Real**, só com o banco configurado; no modo demonstração o painel é só leitura |
+| Bibliotecas e recomendações | **Exemplo**, em memória (recarregar a página volta ao início) |
 | Reconhecimento do OCR | **Simulado** enquanto `VITE_OCR_API_URL` estiver vazia; a tela avisa "Modo demonstração" |
 
 Não há login: todas as telas usam um usuário fixo. Sem `VITE_USUARIO_ID`, é o usuário de exemplo de `src/mocks/usuario.ts` (`teste-1`); com ela, o `id` passa a ser o do banco (e o do cartão do Telegram). Nome e iniciais exibidos seguem de exemplo.
@@ -61,7 +65,7 @@ Copie `.env.example` para `.env.local` e ajuste (o `.env.local` não vai para o 
 
 Enquanto o agente que estrutura o texto não existir, o OCR real devolve só o **texto bruto**; nesse caso a tela de confirmação mostra o texto lido e pede para preencher título e autor. Ano, gênero e sinopse não vêm do OCR (o enriquecimento é do `database-service`) e ficam para preencher à mão.
 
-**Contrato do banco:** `docs/api/database-service.md`. O front lê a estante padrão do usuário (`GET /usuario/{id}/estante` e `.../estante/{estanteId}/livro`) e salva com `POST /usuario/{id}/livro`; as conversões ficam em `src/api/livrosContrato.ts` e as chamadas em `src/api/livros.ts`. O banco guarda título, autores, volume, **editora**, páginas, sinopse e tags (o gênero vira uma tag) e calcula o progresso de leitura; **não guarda ano**, por isso esse campo não aparece na confirmação. Depois de salvar, o front chama o **enriquecimento** (`POST .../livro/{id}/enriquecimento`, com o texto que o OCR leu) em segundo plano: o cartão mostra "Completando com IA…", a estante se atualiza e uma faixa diz o que a IA preencheu; o botão **Detalhes** do cartão abre os dados completos. Sem `GEMINI_API_KEY` no banco o enriquecimento responde 503 e o livro fica como foi cadastrado. O `database-service` ainda não libera CORS: em desenvolvimento o Vite repassa `/api` para ele (`server.proxy` em `vite.config.ts`).
+**Contrato do banco:** `docs/api/database-service.md`. O front lê a estante padrão do usuário (`GET /usuario/{id}/estante` e `.../estante/{estanteId}/livro`) e salva com `POST /usuario/{id}/livro`; as conversões ficam em `src/api/livrosContrato.ts` e as chamadas em `src/api/livros.ts`. O banco guarda título, autores, volume, **editora**, páginas, sinopse e tags (o gênero vira uma tag) e calcula o progresso de leitura; **não guarda ano**, por isso esse campo não aparece na confirmação. Depois de salvar, o front chama o **enriquecimento** (`POST .../livro/{id}/enriquecimento`, com o texto que o OCR leu) em segundo plano: o cartão mostra "Completando com IA…", a estante se atualiza e uma faixa diz o que a IA preencheu; o botão **Detalhes** do cartão abre os dados completos. Sem `GEMINI_API_KEY` no banco o enriquecimento responde 503 e o livro fica como foi cadastrado. Em desenvolvimento o Vite repassa `/api` para o banco (`server.proxy` em `vite.config.ts`); as chamadas do painel do livro, de amizades e de empréstimos ficam em `src/api/livros.ts`, `social.ts` e `emprestimos.ts`, todas pelo `chamar` de `src/api/banco.ts`.
 
 ## Como testar
 
@@ -80,8 +84,9 @@ Suba o front (`npm run dev`) e confira:
 
 1. **Estante** (`/estante`): clique nos filtros; a contagem de cada botão deve bater com os livros exibidos.
 2. **Adicionar livro** (`/estante/adicionar`): escolha ou arraste qualquer JPG, PNG ou WebP (até 10 MB) e clique em "Reconhecer livro". No modo demonstração o resultado é sempre "Dom Casmurro". Ajuste os campos, escolha o status e salve: o livro aparece no topo da estante. Um arquivo que não seja imagem deve mostrar erro.
-3. **Perfil** (`/perfil`): aceite e recuse solicitações (os números do cabeçalho mudam) e use "Tornar-se membro" numa biblioteca.
-4. **Cartão do Telegram** (`/perfil`): veja abaixo.
+3. **Perfil** (`/perfil`): aceite e recuse solicitações (os números do cabeçalho mudam) e use "Tornar-se membro" numa biblioteca. Com o banco, "Adicionar amigo" envia um pedido real.
+4. **Painel do livro** (com o banco): clique na capa; edite, mude a leitura, empreste para um amigo, registre a devolução (também em `/emprestimos`) e exclua.
+5. **Cartão do Telegram** (`/perfil`): veja abaixo.
 
 ### Estante com o banco de dados
 
@@ -145,14 +150,16 @@ O front é estático (`npm run build` gera o `dist/`). Num host como o Vercel:
 - Diretório raiz do projeto: `frontend`; comando de build: `npm run build`; saída: `dist`.
 - Defina `VITE_NOTIFICATION_API_URL`, `VITE_OCR_API_URL`, `VITE_DATABASE_API_URL` e `VITE_USUARIO_ID` nas variáveis de ambiente do projeto.
 - Os backends precisam rodar em outro lugar (hosts de container), com **HTTPS** e **CORS** liberado para o endereço do front.
-- O proxy do Vite só existe no `npm run dev`. Publicado, o `VITE_DATABASE_API_URL` deve ser o endereço completo do `database-service`, que por enquanto **não libera CORS**: até isso mudar, só funciona em desenvolvimento.
+- O proxy do Vite só existe no `npm run dev`. Publicado, o `VITE_DATABASE_API_URL` deve ser o endereço completo do `database-service` (com `/api/v1`), e a origem do front precisa estar em `CORS_ORIGENS_PERMITIDAS` no `.env` da raiz.
 - Como o roteamento é feito no navegador, o host precisa devolver o `index.html` para qualquer rota (um *rewrite* de `/(.*)` para `/index.html`); sem isso, recarregar `/estante` dá 404. Esse arquivo (`vercel.json`) ainda não existe no repositório.
 
 ## Limitações conhecidas
 
 - Sem autenticação: usuário de exemplo fixo.
-- A estante só mostra a estante padrão do usuário; não há telas para outras estantes nem para empréstimos (a API já os tem).
-- Amigos, solicitações, bibliotecas e recomendações continuam de exemplo (a API não tem essas relações).
+- A estante só mostra a estante padrão do usuário; não há telas para outras estantes.
+- O banco não busca usuários por nome: "Adicionar amigo" lista todos os usuários que ainda não são amigos.
+- Só dá para emprestar para amigos (regra do banco), e não há como cancelar um empréstimo: só registrar a devolução.
+- Bibliotecas e recomendações continuam de exemplo.
 - Sem `VITE_DATABASE_API_URL` e `VITE_USUARIO_ID`, a estante e o "Salvar na estante" funcionam só em memória (sem enriquecimento).
 - O enriquecimento com IA depende da `GEMINI_API_KEY` no `.env` da raiz (lida pelo banco).
 - Sem `VITE_OCR_API_URL` o OCR é simulado; com ela, o reconhecimento real depende do `ocr-service` no ar (`http://localhost:8301` pelo compose).

@@ -12,7 +12,9 @@
 }
 
 .layout-marca {
+  display: block;
   padding: 2px 8px 20px;
+  text-decoration: none;
 }
 
 .layout-navegacao {

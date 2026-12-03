@@ -44,5 +44,6 @@ export function detalhesLocais(livro: Livro): DetalhesDoLivro {
     volume: livro.volume,
     sinopse: livro.sinopse,
     tags: livro.genero ? [livro.genero] : [],
+    leitura: { status: livro.status === 'emprestado' ? 'quero-ler' : livro.status },
   }
 }

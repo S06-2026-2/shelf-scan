@@ -50,6 +50,10 @@ export function LivrosProvider({ children }: { children: ReactNode }) {
     void buscar().then(aplicar)
   }, [aplicar])
 
+  const sincronizar = useCallback(async () => {
+    if (!modoDemonstracao) aplicar(await buscar())
+  }, [aplicar])
+
   // Roda em segundo plano depois de salvar (e pelo botão dos detalhes): o livro já está no banco, então uma
   // falha da IA só vira aviso. Devolve a mesma mensagem do aviso, para o painel de detalhes mostrar.
   const completarComIa = useCallback(
@@ -101,8 +105,19 @@ export function LivrosProvider({ children }: { children: ReactNode }) {
   const fecharAviso = useCallback(() => setAviso(null), [])
 
   const valor = useMemo(
-    () => ({ livros, carregando, erro, recarregar, adicionarLivro, enriquecendo, enriquecer, aviso, fecharAviso }),
-    [livros, carregando, erro, recarregar, adicionarLivro, enriquecendo, enriquecer, aviso, fecharAviso],
+    () => ({
+      livros,
+      carregando,
+      erro,
+      recarregar,
+      sincronizar,
+      adicionarLivro,
+      enriquecendo,
+      enriquecer,
+      aviso,
+      fecharAviso,
+    }),
+    [livros, carregando, erro, recarregar, sincronizar, adicionarLivro, enriquecendo, enriquecer, aviso, fecharAviso],
   )
 
   return <LivrosContext.Provider value={valor}>{children}</LivrosContext.Provider>
