@@ -50,20 +50,23 @@ export function LivrosProvider({ children }: { children: ReactNode }) {
     void buscar().then(aplicar)
   }, [aplicar])
 
-  // Roda em segundo plano depois de salvar: o livro já está no banco, então uma falha da IA só vira aviso.
+  // Roda em segundo plano depois de salvar (e pelo botão dos detalhes): o livro já está no banco, então uma
+  // falha da IA só vira aviso. Devolve a mesma mensagem do aviso, para o painel de detalhes mostrar.
   const completarComIa = useCallback(
-    async (livroId: string, textoBruto?: string) => {
+    async (livroId: string, textoBruto?: string, depoisDeSalvar = true): Promise<string> => {
       setEnriquecendo((atuais) => new Set(atuais).add(livroId))
+      let mensagem: string
       try {
         const resumo = await enriquecerLivro(usuarioAtual.id, livroId, textoBruto)
         aplicar(await buscar())
-        setAviso(
+        mensagem =
           resumo.campos.length > 0
             ? `A IA completou: ${listaDeCampos(resumo.campos)}. ${resumo.aviso}`
-            : 'A IA não encontrou dados novos para esse livro.',
-        )
+            : 'A IA não encontrou dados novos para esse livro.'
       } catch {
-        setAviso('O livro foi salvo, mas a IA não conseguiu completá-lo agora.')
+        mensagem = depoisDeSalvar
+          ? 'O livro foi salvo, mas a IA não conseguiu completá-lo agora.'
+          : 'A IA não conseguiu completar o livro agora. Tente de novo em instantes.'
       } finally {
         setEnriquecendo((atuais) => {
           const restantes = new Set(atuais)
@@ -71,8 +74,15 @@ export function LivrosProvider({ children }: { children: ReactNode }) {
           return restantes
         })
       }
+      setAviso(mensagem)
+      return mensagem
     },
     [aplicar],
+  )
+
+  const enriquecer = useCallback(
+    (livroId: string) => completarComIa(livroId, undefined, false),
+    [completarComIa],
   )
 
   const adicionarLivro = useCallback(
@@ -91,8 +101,8 @@ export function LivrosProvider({ children }: { children: ReactNode }) {
   const fecharAviso = useCallback(() => setAviso(null), [])
 
   const valor = useMemo(
-    () => ({ livros, carregando, erro, recarregar, adicionarLivro, enriquecendo, aviso, fecharAviso }),
-    [livros, carregando, erro, recarregar, adicionarLivro, enriquecendo, aviso, fecharAviso],
+    () => ({ livros, carregando, erro, recarregar, adicionarLivro, enriquecendo, enriquecer, aviso, fecharAviso }),
+    [livros, carregando, erro, recarregar, adicionarLivro, enriquecendo, enriquecer, aviso, fecharAviso],
   )
 
   return <LivrosContext.Provider value={valor}>{children}</LivrosContext.Provider>

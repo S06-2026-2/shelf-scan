@@ -9,6 +9,8 @@ export interface LivrosContextoValor {
   adicionarLivro: (livro: NovoLivro) => Promise<void>
   // ids dos livros que a IA está completando agora
   enriquecendo: ReadonlySet<string>
+  // roda o agente enriquecedor de novo num livro já salvo; devolve a mensagem do resultado
+  enriquecer: (livroId: string) => Promise<string>
   // faixa de aviso da estante (resultado do enriquecimento), até a pessoa fechar
   aviso: string | null
   fecharAviso: () => void

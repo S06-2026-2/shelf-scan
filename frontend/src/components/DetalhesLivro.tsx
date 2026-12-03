@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { modoDemonstracao, obterDetalhes } from '../api/livros'
+import { useLivros } from '../estado/LivrosContext'
 import type { DetalhesDoLivro, Livro } from '../tipos/livro'
 import { detalhesLocais } from '../utilitarios/livro'
 import './DetalhesLivro.css'
@@ -15,14 +16,19 @@ export function DetalhesLivro({ livro, onFechar }: { livro: Livro; onFechar: () 
   const [carga, setCarga] = useState<Carga>(
     modoDemonstracao ? { tipo: 'pronto', detalhes: detalhesLocais(livro) } : { tipo: 'carregando' },
   )
+  const { enriquecendo, enriquecer } = useLivros()
+  // Enquanto a IA trabalha no livro (a rodada automática depois de salvar ou a pedida aqui), o botão some
+  const iaTrabalhando = enriquecendo.has(livro.id)
+  const [resultadoDaIa, setResultadoDaIa] = useState<string | null>(null)
 
   useEffect(() => {
     // No modo de desenvolvimento o React roda o efeito duas vezes; abrir de novo um <dialog> aberto dá erro
     if (!caixa.current?.open) caixa.current?.showModal()
   }, [])
 
+  // Busca de novo quando a IA termina, para o painel mostrar na hora o que ela completou
   useEffect(() => {
-    if (modoDemonstracao) return
+    if (modoDemonstracao || iaTrabalhando) return
     let cancelado = false
     obterDetalhes(livro.id)
       .then((detalhes) => {
@@ -36,7 +42,12 @@ export function DetalhesLivro({ livro, onFechar }: { livro: Livro; onFechar: () 
     return () => {
       cancelado = true
     }
-  }, [livro.id])
+  }, [livro.id, iaTrabalhando])
+
+  async function completarComIa() {
+    setResultadoDaIa(null)
+    setResultadoDaIa(await enriquecer(livro.id))
+  }
 
   return (
     <dialog ref={caixa} className="detalhes-livro" onClose={onFechar} aria-labelledby="titulo-detalhes">
@@ -46,9 +57,27 @@ export function DetalhesLivro({ livro, onFechar }: { livro: Livro; onFechar: () 
       {carga.tipo === 'erro' && <p role="alert">{carga.mensagem}</p>}
       {carga.tipo === 'pronto' && <Dados detalhes={carga.detalhes} />}
 
-      <button type="button" className="botao" onClick={() => caixa.current?.close()}>
-        Fechar
-      </button>
+      {iaTrabalhando && (
+        <p className="detalhes-livro-ia" role="status">
+          A IA está completando este livro…
+        </p>
+      )}
+      {!iaTrabalhando && resultadoDaIa && (
+        <p className="detalhes-livro-ia" role="status">
+          {resultadoDaIa}
+        </p>
+      )}
+
+      <div className="detalhes-livro-acoes">
+        <button type="button" className="botao" onClick={() => caixa.current?.close()}>
+          Fechar
+        </button>
+        {!modoDemonstracao && !iaTrabalhando && carga.tipo === 'pronto' && (
+          <button type="button" className="botao botao-primario" onClick={() => void completarComIa()}>
+            Completar com IA
+          </button>
+        )}
+      </div>
     </dialog>
   )
 }
