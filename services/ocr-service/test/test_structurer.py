@@ -4,7 +4,6 @@ import json
 import logging
 import threading
 import time
-import urllib.error
 from types import SimpleNamespace
 
 import pytest
@@ -413,6 +412,8 @@ class TestOpenRouterLlm:
         assert sent["body"]["messages"] == [{"role": "user", "content": PROMPT + RAW_TEXT}]
         assert sent["body"]["response_format"]["json_schema"]["schema"] == LLM_BOOK_SCHEMA
         assert sent["body"]["provider"] == {"require_parameters": True}
+        # Com require_parameters, um parâmetro que o modelo não aceita faz a OpenRouter devolver 404
+        assert "temperature" not in sent["body"]
 
     def test_returns_the_book_as_dict(self, openrouter):
         server = openrouter(answer=chat_answer(json.dumps(FULL_BOOK)))
@@ -427,7 +428,7 @@ class TestOpenRouterLlm:
     def test_http_error_raises_for_structure_to_handle(self, openrouter):
         server = openrouter(status=503, answer={"error": {"message": "sobrecarga"}})
 
-        with pytest.raises(urllib.error.HTTPError):
+        with pytest.raises(RuntimeError, match="503.*sobrecarga"):
             OpenRouterLlm("chave", "m", server.url).extract_book(RAW_TEXT)
 
     def test_error_inside_200_raises(self, openrouter):

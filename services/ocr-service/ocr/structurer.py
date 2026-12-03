@@ -8,6 +8,7 @@ limite, a resposta do pipeline segue como "unstructured", com o texto bruto.
 import json
 import logging
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -142,8 +143,8 @@ class OpenRouterLlm:
                 "json_schema": {"name": "livro", "strict": True, "schema": LLM_BOOK_SCHEMA},
             },
             # Só provedores que entendem o response_format; sem isso a OpenRouter poderia ignorá-lo
+            # Sem temperature: com require_parameters, um modelo que não a aceita (ex.: claude-haiku-5.5) dá 404
             "provider": {"require_parameters": True},
-            "temperature": 0,
         }
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
@@ -155,8 +156,13 @@ class OpenRouterLlm:
             },
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
-            answer = json.loads(response.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
+                answer = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            # O motivo vem no corpo (ex.: "No endpoints found..."); sem ele o log diria só "Not Found"
+            detail = exc.read().decode("utf-8", errors="replace")[:300]
+            raise RuntimeError(f"OpenRouter respondeu {exc.code}: {detail}") from exc
 
         # A OpenRouter às vezes devolve 200 com o erro do provedor no corpo
         if "error" in answer:

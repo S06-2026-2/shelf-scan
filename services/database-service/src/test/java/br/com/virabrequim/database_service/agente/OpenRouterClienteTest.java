@@ -72,6 +72,7 @@ class OpenRouterClienteTest {
         assertThat(openRouter.autorizacoes).containsOnly("Bearer chave");
         assertThat(corpo(0).path("model").asString()).isEqualTo("modelo/teste");
         assertThat(corpo(0).path("tool_choice").asString()).isEqualTo("required");
+        assertThat(corpo(0).has("temperature")).isFalse();
     }
 
     @Test

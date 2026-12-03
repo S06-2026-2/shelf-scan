@@ -105,10 +105,9 @@ public class OpenRouterCliente implements ClienteLlm {
                 "messages", conversa,
                 "tools", funcoes,
                 "tool_choice", escolha,
-                // Só provedores que suportam tools; sem isso a OpenRouter poderia mandar para um que ignora as funções
-                "provider", Map.of("require_parameters", true),
-                // Baixa: queremos fatos sobre o livro, não criatividade
-                "temperature", 0.2);
+                // Só provedores que suportam tools; sem isso a OpenRouter poderia mandar para um que ignora as funções.
+                // Sem temperature: com require_parameters, um modelo que não a aceita (ex.: claude-haiku-5.5) dá 404
+                "provider", Map.of("require_parameters", true));
     }
 
     private static Map<String, Object> funcao(String nome, String descricao, Map<String, Object> parametros) {
