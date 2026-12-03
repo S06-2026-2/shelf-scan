@@ -151,7 +151,13 @@ Qualquer mensagem de texto que não seja um comando (`/...`) é respondida pelo 
 
 ### Fotos de livros pelo bot
 
-Quem tem a conta ligada ao Telegram pode **mandar uma foto da capa ou da lombada** ao Christopher. O bot baixa a foto, lê no `ocr-service` (campo `image`, com o cabeçalho `X-Internal-Token` quando há segredo), **guarda o livro na estante** do usuário no `database-service` (como "quero ler") e pede o enriquecimento com IA (sinopse, ISBN, páginas...), respondendo o que guardou.
+Quem tem a conta ligada ao Telegram pode **mandar uma foto da capa ou da lombada** ao Christopher. O fluxo é foto → OCR → **confirmação com botões** → estante → enriquecimento:
+
+1. O bot baixa a foto e lê no `ocr-service` (campo `image`, com o cabeçalho `X-Internal-Token` quando há segredo).
+2. Ele mostra o que leu (título, autores, volume e editora) e pergunta se pode guardar, com os botões **"Salvar na estante"** e **"Cancelar"**. Nada é salvo antes do toque.
+3. Em "Salvar", os botões somem, o bot **guarda o livro na estante** do usuário no `database-service` (como "quero ler"), pede o enriquecimento com IA (sinopse, ISBN, páginas...) e responde o que guardou. Em "Cancelar", os botões somem e nada é gravado.
+
+A confirmação vale por **10 minutos** e só pode ser usada uma vez, pelo mesmo chat que mandou a foto; depois disso o bot responde que ela expirou. As confirmações ficam **só em memória**: se o serviço reiniciar, as que estiverem abertas se perdem e a pessoa precisa mandar a foto de novo.
 
 | Variável | Para quê | Padrão |
 |---|---|---|
@@ -162,7 +168,7 @@ Quem tem a conta ligada ao Telegram pode **mandar uma foto da capa ou da lombada
 
 - **Só chats vinculados** e cujo vínculo seja o **id numérico do banco** (o do site). Um vínculo de exemplo, como `teste-1`, recebe a orientação de que a conta não está ligada a uma estante.
 - **Sem `GEMINI_API_KEY` no OCR**, ele devolve só o texto bruto: o bot responde que não conseguiu separar título e autor e **não salva nada**. Com a chave, o livro entra na estante; sem a chave no banco, o enriquecimento falha e o livro fica como o OCR leu.
-- O limite é por usuário (o vínculo é de um chat por usuário). Duplicatas ainda não são detectadas: a mesma foto duas vezes cria dois livros.
+- O limite é por usuário (o vínculo é de um chat por usuário) e conta a foto, não o toque no botão. Duplicatas ainda não são detectadas: a mesma foto duas vezes cria dois livros.
 
 ### API para o front (conectar o Telegram)
 

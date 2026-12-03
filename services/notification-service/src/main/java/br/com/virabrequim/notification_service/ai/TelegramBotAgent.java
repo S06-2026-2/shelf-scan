@@ -4,13 +4,20 @@ import br.com.virabrequim.notification_service.vinculo.ConexaoTelegramService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.telegram.telegrambots.longpolling.util.DefaultLongPollingUpdateConsumer;
+import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.GetFile;
 import org.telegram.telegrambots.meta.api.methods.send.SendChatAction;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageReplyMarkup;
+import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.User;
+import org.telegram.telegrambots.meta.api.objects.message.MaybeInaccessibleMessage;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.api.objects.photo.PhotoSize;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardRow;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 
@@ -42,6 +49,10 @@ public class TelegramBotAgent extends DefaultLongPollingUpdateConsumer {
     static final String NAO_ENTENDI =
             "Ainda não sei responder a isso. Por enquanto só entendo o comando /start.";
 
+    // Começo do callback_data dos botões da confirmação; o resto é o código da confirmação
+    static final String SALVAR = "salvar:";
+    static final String CANCELAR = "cancelar:";
+
     private static final Logger log = LoggerFactory.getLogger(TelegramBotAgent.class);
 
     private final TelegramClient telegramClient;
@@ -65,6 +76,10 @@ public class TelegramBotAgent extends DefaultLongPollingUpdateConsumer {
 
     @Override
     public void consume(Update update) {
+        if (update.hasCallbackQuery()) {
+            receberBotao(update.getCallbackQuery());
+            return;
+        }
         if (update.hasMessage() && update.getMessage().hasPhoto()) {
             receberFoto(update.getMessage());
             return;
@@ -93,8 +108,58 @@ public class TelegramBotAgent extends DefaultLongPollingUpdateConsumer {
         String arquivoId = tamanhos.get(tamanhos.size() - 1).getFileId();
         executorDeConversas.execute(() -> {
             avisarQueEstaDigitando(chatId);
-            enviar(chatId, agenteDeFotos.processar(chatId, () -> baixarFoto(arquivoId)));
+            AgenteDeFotos.Resposta resposta = agenteDeFotos.processar(chatId, () -> baixarFoto(arquivoId));
+            enviar(chatId, resposta.texto(),
+                    resposta.confirmacao() == null ? null : botoesDeConfirmacao(resposta.confirmacao()));
         });
+    }
+
+    private static InlineKeyboardMarkup botoesDeConfirmacao(String codigo) {
+        return InlineKeyboardMarkup.builder()
+                .keyboardRow(new InlineKeyboardRow(
+                        InlineKeyboardButton.builder().text("Salvar na estante").callbackData(SALVAR + codigo).build(),
+                        InlineKeyboardButton.builder().text("Cancelar").callbackData(CANCELAR + codigo).build()))
+                .build();
+    }
+
+    // Toque num botão da confirmação. Responde ao Telegram na hora (senão o botão fica "carregando"),
+    // tira os botões da mensagem para não serem tocados de novo e segue com a escolha.
+    private void receberBotao(CallbackQuery botao) {
+        responderAoToque(botao.getId());
+        MaybeInaccessibleMessage mensagem = botao.getMessage();
+        String dados = botao.getData();
+        if (mensagem == null || dados == null) {
+            return;
+        }
+
+        Long chatId = mensagem.getChatId();
+        tirarBotoes(chatId, mensagem.getMessageId());
+        if (dados.startsWith(SALVAR)) {
+            String codigo = dados.substring(SALVAR.length());
+            executorDeConversas.execute(() -> {
+                avisarQueEstaDigitando(chatId);
+                enviar(chatId, agenteDeFotos.confirmar(chatId, codigo));
+            });
+        } else if (dados.startsWith(CANCELAR)) {
+            enviar(chatId, agenteDeFotos.cancelar(chatId, dados.substring(CANCELAR.length())));
+        }
+    }
+
+    private void responderAoToque(String idDoToque) {
+        try {
+            telegramClient.execute(new AnswerCallbackQuery(idDoToque));
+        } catch (TelegramApiException e) {
+            log.warn("Não foi possível responder ao toque no botão");
+        }
+    }
+
+    // Editar a mensagem sem reply_markup apaga os botões dela
+    private void tirarBotoes(Long chatId, Integer mensagemId) {
+        try {
+            telegramClient.execute(EditMessageReplyMarkup.builder().chatId(chatId).messageId(mensagemId).build());
+        } catch (TelegramApiException e) {
+            log.warn("Não foi possível tirar os botões da mensagem no chat {}", chatId);
+        }
     }
 
     private byte[] baixarFoto(String arquivoId) {
@@ -145,7 +210,11 @@ public class TelegramBotAgent extends DefaultLongPollingUpdateConsumer {
     }
 
     private void enviar(Long chatId, String texto) {
-        SendMessage mensagem = SendMessage.builder().chatId(chatId).text(texto).build();
+        enviar(chatId, texto, null);
+    }
+
+    private void enviar(Long chatId, String texto, InlineKeyboardMarkup botoes) {
+        SendMessage mensagem = SendMessage.builder().chatId(chatId).text(texto).replyMarkup(botoes).build();
         try {
             telegramClient.execute(mensagem);
         } catch (TelegramApiException e) {
