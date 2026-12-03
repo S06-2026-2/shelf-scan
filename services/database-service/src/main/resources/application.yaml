@@ -17,6 +17,11 @@ spring:
     neo4j:
       database: neo4j
 
+app:
+  cors:
+    # Origens do front autorizadas a chamar a API (separe várias por vírgula)
+    origens-permitidas: ${CORS_ORIGENS_PERMITIDAS:http://localhost:5173}
+
 # Expõe endpoints de status da aplicação
 management:
   endpoints:

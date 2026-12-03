@@ -56,6 +56,7 @@ services:
       # Chave do agente enriquecedor (mesma do OCR, lida do .env da raiz); vazia, o agente fica desligado
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GOOGLE_BOOKS_API_KEY=${GOOGLE_BOOKS_API_KEY:-}
+      - CORS_ORIGENS_PERMITIDAS=${CORS_ORIGENS_PERMITIDAS:-http://localhost:5173}
     depends_on:
       - neo4j
   # -----------------------------------------------------------------
