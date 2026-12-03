@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 MODEL = "gemini-3.5-flash-lite"
 
 # O nosso limite: passado esse tempo, a foto segue sem o agente
-LLM_TIMEOUT_S = 5
+LLM_TIMEOUT_S = 10
 
 # Prazo que o SDK manda ao servidor do Gemini, em milissegundos; o servidor recusa menos que 10 s
 SERVER_DEADLINE_MS = 10_000
