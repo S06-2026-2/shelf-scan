@@ -20,6 +20,7 @@ public class ServidorFalso implements AutoCloseable {
     public final List<String> caminhos = new ArrayList<>();
     public final List<String> corpos = new ArrayList<>();
     public final List<String> chaves = new ArrayList<>();
+    public final List<String> autorizacoes = new ArrayList<>();
     private final Deque<Resposta> respostas = new ArrayDeque<>();
     private final HttpServer servidor;
 
@@ -34,6 +35,7 @@ public class ServidorFalso implements AutoCloseable {
                     + troca.getRequestURI().getRawQuery(), StandardCharsets.UTF_8));
             corpos.add(new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             chaves.add(troca.getRequestHeaders().getFirst("x-goog-api-key"));
+            autorizacoes.add(troca.getRequestHeaders().getFirst("Authorization"));
             Resposta resposta = respostas.isEmpty() ? new Resposta(500, "{}") : respostas.poll();
             byte[] bytes = resposta.corpo().getBytes(StandardCharsets.UTF_8);
             troca.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");

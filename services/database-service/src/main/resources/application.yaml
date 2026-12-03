@@ -37,6 +37,12 @@ agente:
     modelo: ${GEMINI_MODELO:gemini-3.5-flash-lite}
     url: https://generativelanguage.googleapis.com/v1beta
     tempo-limite: 20s
+  # OpenRouter (API compatível com a da OpenAI). Com OPENROUTER_API_KEY, o agente usa ela no lugar do Gemini.
+  openrouter:
+    api-key: ${OPENROUTER_API_KEY:}
+    modelo: ${OPENROUTER_MODELO:anthropic/claude-haiku-5.5}
+    url: https://openrouter.ai/api/v1
+    tempo-limite: 20s
   # Catálogos que o agente consulta. Sem GOOGLE_BOOKS_API_KEY ele não busca por título, só consulta ISBN na BrasilAPI.
   catalogo:
     google-books-url: https://www.googleapis.com/books/v1
