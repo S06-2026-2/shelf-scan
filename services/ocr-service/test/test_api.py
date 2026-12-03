@@ -12,7 +12,7 @@ from api import main
 from api.main import app, load_detector
 from ocr import exceptions
 from ocr.exceptions import OcrError
-from ocr.structurer import GeminiLlm
+from ocr.structurer import OPENROUTER_MODEL, GeminiLlm, OpenRouterLlm
 
 SAMPLE_PATH = Path(__file__).resolve().parent.parent / "samples" / "memorias_subsolo.jpg"
 EMPTY_BOOK = {"nome": None, "volume": None, "autores": None, "editora": None}
@@ -604,10 +604,31 @@ class TestLoadLlm:
         a API sobe normalmente, sem o agente
     """
 
+    @pytest.fixture(autouse=True)
+    def without_openrouter(self, monkeypatch):
+        monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+        monkeypatch.delenv("OPENROUTER_MODELO", raising=False)
+
     def test_with_key_the_agent_is_on(self, monkeypatch):
         monkeypatch.setenv("GEMINI_API_KEY", "chave-de-teste")
 
         assert isinstance(main.load_llm(), GeminiLlm)
+
+    def test_openrouter_key_wins_over_gemini(self, monkeypatch):
+        monkeypatch.setenv("OPENROUTER_API_KEY", "chave-openrouter")
+        monkeypatch.setenv("GEMINI_API_KEY", "chave-gemini")
+
+        agent = main.load_llm()
+
+        assert isinstance(agent, OpenRouterLlm)
+        assert agent.api_key == "chave-openrouter"
+        assert agent.model == OPENROUTER_MODEL
+
+    def test_openrouter_model_comes_from_the_env(self, monkeypatch):
+        monkeypatch.setenv("OPENROUTER_API_KEY", "chave-openrouter")
+        monkeypatch.setenv("OPENROUTER_MODELO", "google/gemini-2.5-flash-lite")
+
+        assert main.load_llm().model == "google/gemini-2.5-flash-lite"
 
     def test_without_key_the_agent_is_off(self, monkeypatch):
         monkeypatch.delenv("GEMINI_API_KEY", raising=False)

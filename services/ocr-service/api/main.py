@@ -21,7 +21,7 @@ from google import genai
 from api.schemas import ErrorResponse, ExtractionResponse
 from ocr.exceptions import FileTooLargeError, OcrError
 from ocr.pipeline import run_pipeline
-from ocr.structurer import GeminiLlm, structure
+from ocr.structurer import OPENROUTER_MODEL, GeminiLlm, OpenRouterLlm, structure
 from ocr.text_detector import EastTextDetector
 
 logger = logging.getLogger(__name__)
@@ -156,11 +156,17 @@ def load_detector(state, model_path):
 
 
 def load_llm():
-    """Cria o agente estruturador se houver GEMINI_API_KEY; sem ela, a API segue sem o agente
+    """Cria o agente estruturador: OpenRouter se houver OPENROUTER_API_KEY, senão Gemini com GEMINI_API_KEY;
+    sem nenhuma das duas, a API segue sem o agente
 
     RETURNS:
-        GeminiLlm pronta para uso, ou None (sem chave, ou se o cliente não puder ser criado)
+        OpenRouterLlm ou GeminiLlm pronta para uso, ou None (sem chave, ou se o cliente não puder ser criado)
     """
+    openrouter_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if openrouter_key:
+        model = os.environ.get("OPENROUTER_MODELO", "").strip() or OPENROUTER_MODEL
+        logger.info("Agente estruturador usando a OpenRouter (%s)", model)
+        return OpenRouterLlm(openrouter_key, model)
     if not os.environ.get("GEMINI_API_KEY", "").strip():
         logger.warning("GEMINI_API_KEY não definida: o agente estruturador está desligado")
         return None

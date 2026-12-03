@@ -1,12 +1,14 @@
 """Agente estruturador: transforma o texto bruto do OCR nos campos do livro.
 
-O raw_text vai para um LLM (Gemini), que devolve nome, volume, autores e editora num
+O raw_text vai para um LLM (OpenRouter se houver OPENROUTER_API_KEY, senão Gemini), que devolve nome, volume, autores e editora num
 JSON com schema fixo. O agente é opcional: sem chave, com erro ou acima do tempo
 limite, a resposta do pipeline segue como "unstructured", com o texto bruto.
 """
 
+import json
 import logging
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from google.genai import types
@@ -22,6 +24,10 @@ LLM_TIMEOUT_S = 10
 
 # Prazo que o SDK manda ao servidor do Gemini, em milissegundos; o servidor recusa menos que 10 s
 SERVER_DEADLINE_MS = 10_000
+
+# OpenRouter: usada no lugar do Gemini quando houver OPENROUTER_API_KEY (o modelo vem de OPENROUTER_MODELO)
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+OPENROUTER_MODEL = "anthropic/claude-haiku-5.5"
 
 EMPTY_BOOK = {"nome": None, "volume": None, "autores": None, "editora": None}
 
@@ -48,6 +54,21 @@ class LlmBook(BaseModel):
     volume: str | None
     autores: list[str] | None
     editora: str | None
+
+
+def strict_schema(schema):
+    """Schema do pydantic no formato que o modo strict da OpenAI exige: sem propriedades extras e todas obrigatórias"""
+    schema = {key: value for key, value in schema.items() if key != "title"}
+    schema["additionalProperties"] = False
+    schema["required"] = list(schema["properties"])
+    schema["properties"] = {
+        name: {key: value for key, value in prop.items() if key not in ("title", "default")}
+        for name, prop in schema["properties"].items()
+    }
+    return schema
+
+
+LLM_BOOK_SCHEMA = strict_schema(LlmBook.model_json_schema())
 
 
 class GeminiLlm:
@@ -85,6 +106,68 @@ class GeminiLlm:
         if response.parsed is None:
             return None
         return response.parsed.model_dump()
+
+
+class OpenRouterLlm:
+    """Pede o livro a um modelo da OpenRouter (API compatível com a da OpenAI)
+
+    Mesma interface da GeminiLlm (extract_book), então o structure não muda. A resposta
+    vem num JSON com o schema do LlmBook (response_format json_schema).
+    """
+
+    def __init__(self, api_key, model=OPENROUTER_MODEL, base_url=OPENROUTER_URL, timeout_s=LLM_TIMEOUT_S):
+        self.api_key = api_key
+        self.model = model
+        self.base_url = base_url.rstrip("/")
+        self.timeout_s = timeout_s
+
+    def extract_book(self, raw_text):
+        """Faz uma chamada a /chat/completions e devolve o livro que o modelo achou
+
+        ARGS:
+            raw_text: Texto lido pelo OCR, uma região por linha
+
+        RETURNS:
+            Dicionário com nome, volume, autores e editora, ou None se o modelo
+            não devolveu um JSON no schema
+
+        RAISES:
+            Erros de rede, de HTTP (cota, chave inválida, 5xx) ou da OpenRouter; quem trata é o structure
+        """
+        body = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": PROMPT + raw_text}],
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "livro", "strict": True, "schema": LLM_BOOK_SCHEMA},
+            },
+            # Só provedores que entendem o response_format; sem isso a OpenRouter poderia ignorá-lo
+            "provider": {"require_parameters": True},
+            "temperature": 0,
+        }
+        request = urllib.request.Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(body).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+                "X-Title": "Shelf Scan",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
+            answer = json.loads(response.read().decode("utf-8"))
+
+        # A OpenRouter às vezes devolve 200 com o erro do provedor no corpo
+        if "error" in answer:
+            raise RuntimeError(f"OpenRouter: {answer['error'].get('message', answer['error'])}")
+        content = answer["choices"][0]["message"].get("content")
+        if not content:
+            return None
+        try:
+            return LlmBook.model_validate_json(content).model_dump()
+        except ValueError:
+            return None
 
 
 def clean_text(value):

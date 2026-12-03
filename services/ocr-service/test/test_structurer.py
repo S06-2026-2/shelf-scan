@@ -1,13 +1,25 @@
+import http.server
 import inspect
+import json
 import logging
 import threading
 import time
+import urllib.error
 from types import SimpleNamespace
 
 import pytest
 
 from api.schemas import Book
-from ocr.structurer import LLM_TIMEOUT_S, MODEL, PROMPT, GeminiLlm, LlmBook, structure
+from ocr.structurer import (
+    LLM_BOOK_SCHEMA,
+    LLM_TIMEOUT_S,
+    MODEL,
+    PROMPT,
+    GeminiLlm,
+    LlmBook,
+    OpenRouterLlm,
+    structure,
+)
 
 EMPTY_BOOK = {"nome": None, "volume": None, "autores": None, "editora": None}
 RAW_TEXT = "MEMÓRIAS\nDO\nSUBSOLO\nDOSTOIÉVSKI\n34\neditoral"
@@ -236,8 +248,8 @@ class TestFailures:
 
         assert len(agent_warnings(caplog)) == 1
 
-    def test_default_limit_is_5_seconds(self):
-        assert LLM_TIMEOUT_S == 5
+    def test_default_limit_is_10_seconds(self):
+        assert LLM_TIMEOUT_S == 10
         assert inspect.signature(structure).parameters["timeout_s"].default == LLM_TIMEOUT_S
 
 
@@ -331,3 +343,99 @@ class TestSchemaAndPrompt:
         assert "tradutores" in text      # tradutor fica de fora
         assert '"vol."' in text          # volume só com marca clara
         assert PROMPT.endswith("Texto lido:\n")  # o raw_text entra logo depois
+
+
+class FakeOpenRouter:
+    """Servidor HTTP local no lugar da OpenRouter: devolve a resposta combinada e guarda o que recebeu"""
+
+    def __init__(self, status=200, answer=None):
+        self.status = status
+        self.answer = answer
+        self.requests = []
+        fake = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                fake.requests.append({"path": self.path, "headers": dict(self.headers), "body": json.loads(body)})
+                data = json.dumps(fake.answer).encode("utf-8")
+                self.send_response(fake.status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.HTTPServer(("localhost", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://localhost:{self.server.server_port}/api/v1"
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def chat_answer(content):
+    """Resposta do /chat/completions com o texto do modelo"""
+    return {"choices": [{"message": {"role": "assistant", "content": content}}]}
+
+
+@pytest.fixture
+def openrouter():
+    servers = []
+
+    def create(status=200, answer=None):
+        server = FakeOpenRouter(status, answer)
+        servers.append(server)
+        return server
+
+    yield create
+    for server in servers:
+        server.close()
+
+
+class TestOpenRouterLlm:
+    """
+        Chama o /chat/completions da OpenRouter pedindo o JSON no schema do livro
+    """
+
+    def test_sends_prompt_schema_model_and_key(self, openrouter):
+        server = openrouter(answer=chat_answer(json.dumps(FULL_BOOK)))
+
+        OpenRouterLlm("chave", "modelo/teste", server.url).extract_book(RAW_TEXT)
+
+        sent = server.requests[0]
+        assert sent["path"] == "/api/v1/chat/completions"
+        assert sent["headers"]["Authorization"] == "Bearer chave"
+        assert sent["body"]["model"] == "modelo/teste"
+        assert sent["body"]["messages"] == [{"role": "user", "content": PROMPT + RAW_TEXT}]
+        assert sent["body"]["response_format"]["json_schema"]["schema"] == LLM_BOOK_SCHEMA
+        assert sent["body"]["provider"] == {"require_parameters": True}
+
+    def test_returns_the_book_as_dict(self, openrouter):
+        server = openrouter(answer=chat_answer(json.dumps(FULL_BOOK)))
+
+        assert OpenRouterLlm("chave", "m", server.url).extract_book(RAW_TEXT) == FULL_BOOK
+
+    def test_json_out_of_schema_returns_none(self, openrouter):
+        server = openrouter(answer=chat_answer("não é json"))
+
+        assert OpenRouterLlm("chave", "m", server.url).extract_book(RAW_TEXT) is None
+
+    def test_http_error_raises_for_structure_to_handle(self, openrouter):
+        server = openrouter(status=503, answer={"error": {"message": "sobrecarga"}})
+
+        with pytest.raises(urllib.error.HTTPError):
+            OpenRouterLlm("chave", "m", server.url).extract_book(RAW_TEXT)
+
+    def test_error_inside_200_raises(self, openrouter):
+        server = openrouter(answer={"error": {"message": "provedor caiu"}})
+
+        with pytest.raises(RuntimeError, match="provedor caiu"):
+            OpenRouterLlm("chave", "m", server.url).extract_book(RAW_TEXT)
+
+    def test_strict_schema_requires_every_field_and_nothing_else(self):
+        assert LLM_BOOK_SCHEMA["additionalProperties"] is False
+        assert LLM_BOOK_SCHEMA["required"] == ["nome", "volume", "autores", "editora"]
