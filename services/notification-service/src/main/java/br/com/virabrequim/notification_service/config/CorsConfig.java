@@ -6,7 +6,8 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Deixa o front (que roda em outra origem, ex.: localhost:5173) chamar os endpoints do Telegram.
+ * Deixa o front (que roda em outra origem, ex.: localhost:5173) chamar os endpoints do Telegram
+ * e avisar quando salva um livro.
  */
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {
@@ -22,5 +23,8 @@ public class CorsConfig implements WebMvcConfigurer {
         registry.addMapping("/telegram/**")
                 .allowedOrigins(origensPermitidas)
                 .allowedMethods("GET", "POST", "DELETE");
+        registry.addMapping("/notificacoes/**")
+                .allowedOrigins(origensPermitidas)
+                .allowedMethods("POST");
     }
 }

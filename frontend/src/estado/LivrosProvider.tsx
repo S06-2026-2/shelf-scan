@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { enriquecerLivro, listarLivros, modoDemonstracao, salvarLivro } from '../api/livros'
+import { avisarLivroSalvo } from '../api/telegram'
 import { livros as livrosDeExemplo } from '../mocks/livros'
 import { usuarioAtual } from '../mocks/usuario'
 import type { Livro, NovoLivro } from '../tipos/livro'
@@ -96,6 +97,8 @@ export function LivrosProvider({ children }: { children: ReactNode }) {
         return
       }
       const livroId = await salvarLivro(usuarioAtual.id, novo)
+      // O aviso no Telegram é um extra: se o serviço de notificações estiver fora, o livro continua salvo.
+      avisarLivroSalvo(usuarioAtual.id, novo.titulo, novo.autores).catch(() => undefined)
       aplicar(await buscar())
       void completarComIa(livroId, novo.textoBruto)
     },

@@ -111,6 +111,7 @@ Ele fala com o `notification-service`, então precisa dele no ar (porta 8341) e 
 
 - **Com o serviço no ar:** o cartão mostra se o usuário está conectado. "Conectar Telegram" gera o link, abre o Telegram e a página confere a conexão sozinha a cada 3 segundos.
 - **Sem o serviço:** o cartão mostra uma mensagem de erro e "Tentar de novo". É o comportamento esperado.
+- **Livro salvo pelo site:** com o Telegram conectado, chega "Livro salvo na sua estante: …" no chat. Se o `notification-service` estiver fora, o livro é salvo do mesmo jeito e o aviso só não sai.
 - **Cuidado:** "Desconectar" remove o vínculo **real** do usuário `teste-1` no serviço. É só conectar de novo para refazer.
 
 ## Estrutura

@@ -37,3 +37,13 @@ export async function gerarLink(usuarioId: string): Promise<string> {
 export async function desconectar(usuarioId: string): Promise<void> {
   await chamar(`/telegram/vinculos/${encodeURIComponent(usuarioId)}`, { method: 'DELETE' })
 }
+
+// Avisa no Telegram que um livro foi salvo pelo site. Sem Telegram conectado, o serviço responde 200 e não manda nada.
+export async function avisarLivroSalvo(usuarioId: string, titulo: string, autores: string[]): Promise<void> {
+  const autor = autores.length > 0 ? autores.join(', ') : undefined
+  await chamar('/notificacoes/livro-salvo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usuarioId, titulo, autor }),
+  })
+}

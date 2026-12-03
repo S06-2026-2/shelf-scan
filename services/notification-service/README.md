@@ -130,7 +130,7 @@ O bot só liga se a variável de ambiente `TELEGRAM_BOT_TOKEN` estiver definida 
 |---|---|---|
 | `TELEGRAM_BOT_TOKEN` | Liga o bot (long-polling). Sem ela o bot fica desativado. | vazio |
 | `TELEGRAM_BOT_USERNAME` | Monta o link `https://t.me/<username>?start=<código>`. Sem ela, gerar link responde 503. | vazio |
-| `CORS_ORIGENS_PERMITIDAS` | Origens do front autorizadas a chamar `/telegram/**` (várias separadas por vírgula). | `http://localhost:5173` |
+| `CORS_ORIGENS_PERMITIDAS` | Origens do front autorizadas a chamar `/telegram/**` e `POST /notificacoes/**` (várias separadas por vírgula). | `http://localhost:5173` |
 | `LLM_API_KEY` | Liga o agente conversacional. Chave gratuita em [console.groq.com](https://console.groq.com) (sem cartão). Sem ela o bot só entende `/start`. | vazio |
 | `LLM_URL_BASE` | Endereço de qualquer provedor compatível com a API da OpenAI. | `https://api.groq.com/openai/v1` |
 | `LLM_MODELO_CONVERSA` | Modelo usado na conversa. | `openai/gpt-oss-120b` |
@@ -180,7 +180,9 @@ A confirmação vale por **10 minutos** e só pode ser usada uma vez, pelo mesmo
 
 Quando o usuário toca em "Iniciar" no bot, o `/start <código>` grava o vínculo. Se o código já foi usado ou expirou, o bot pede um novo link.
 
-### API para o database-service (notificações)
+### API de notificações (front e database-service)
+
+Hoje quem chama é o **front**, logo depois de salvar um livro pelo site. O bot não chama: livros salvos pela foto já recebem a resposta no próprio chat.
 
 Contrato combinado com quem cuida do `database-service` (campos `usuarioId`, `titulo` e `autor`). Ainda não há identificador de evento.
 
