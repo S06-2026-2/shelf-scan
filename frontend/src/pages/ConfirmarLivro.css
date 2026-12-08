@@ -56,52 +56,6 @@
   gap: 16px;
 }
 
-.campo {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.campo-largo {
-  grid-column: 1 / -1;
-}
-
-.campo label,
-.campo legend {
-  padding: 0;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.campo input:not([type='radio']),
-.campo textarea {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.88rem;
-}
-
-.campo input:focus-visible,
-.campo textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.campo textarea {
-  resize: vertical;
-  line-height: 1.5;
-}
-
 .confirmar-status {
   flex-direction: row;
   flex-wrap: wrap;

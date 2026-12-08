@@ -130,7 +130,7 @@ O bot só liga se a variável de ambiente `TELEGRAM_BOT_TOKEN` estiver definida 
 |---|---|---|
 | `TELEGRAM_BOT_TOKEN` | Liga o bot (long-polling). Sem ela o bot fica desativado. | vazio |
 | `TELEGRAM_BOT_USERNAME` | Monta o link `https://t.me/<username>?start=<código>`. Sem ela, gerar link responde 503. | vazio |
-| `CORS_ORIGENS_PERMITIDAS` | Origens do front autorizadas a chamar `/telegram/**` (várias separadas por vírgula). | `http://localhost:5173` |
+| `CORS_ORIGENS_PERMITIDAS` | Origens do front autorizadas a chamar `/telegram/**` e `POST /notificacoes/**` (várias separadas por vírgula). | `http://localhost:5173` |
 | `LLM_API_KEY` | Liga o agente conversacional. Chave gratuita em [console.groq.com](https://console.groq.com) (sem cartão). Sem ela o bot só entende `/start`. | vazio |
 | `LLM_URL_BASE` | Endereço de qualquer provedor compatível com a API da OpenAI. | `https://api.groq.com/openai/v1` |
 | `LLM_MODELO_CONVERSA` | Modelo usado na conversa. | `openai/gpt-oss-120b` |
@@ -149,6 +149,27 @@ Qualquer mensagem de texto que não seja um comando (`/...`) é respondida pelo 
 - **Privacidade:** o texto das mensagens e o histórico recente são enviados ao provedor do modelo (hoje a Groq). Nome e identificadores do usuário não são enviados. Não use o plano gratuito do Google com usuários reais: os termos permitem usar o conteúdo para melhorar produtos e exigem plano pago na União Europeia.
 - Sem `LLM_API_KEY`, o agente fica desativado e o serviço sobe normalmente.
 
+### Fotos de livros pelo bot
+
+Quem tem a conta ligada ao Telegram pode **mandar uma foto da capa ou da lombada** ao Christopher. O fluxo é foto → OCR → **confirmação com botões** → estante → enriquecimento:
+
+1. O bot baixa a foto e lê no `ocr-service` (campo `image`, com o cabeçalho `X-Internal-Token` quando há segredo).
+2. Ele mostra o que leu (título, autores, volume e editora) e pergunta se pode guardar, com os botões **"Salvar na estante"** e **"Cancelar"**. Nada é salvo antes do toque.
+3. Em "Salvar", os botões somem, o bot **guarda o livro na estante** do usuário no `database-service` (como "quero ler"), pede o enriquecimento com IA (sinopse, ISBN, páginas...) e responde o que guardou. Em "Cancelar", os botões somem e nada é gravado.
+
+A confirmação vale por **10 minutos** e só pode ser usada uma vez, pelo mesmo chat que mandou a foto; depois disso o bot responde que ela expirou. As confirmações ficam **só em memória**: se o serviço reiniciar, as que estiverem abertas se perdem e a pessoa precisa mandar a foto de novo.
+
+| Variável | Para quê | Padrão |
+|---|---|---|
+| `OCR_URL_BASE` | Endereço do `ocr-service`. Vazio = o bot não lê fotos | no compose: `http://ocr-service:8301` |
+| `OCR_INTERNAL_TOKEN` | Segredo enviado em `X-Internal-Token`. O OCR ainda **não valida** o cabeçalho (tarefa F do OCR); vazio = não envia | vazio |
+| `DATABASE_SERVICE_URL` | Endereço do `database-service`, sem o prefixo da API. Vazio = o bot não guarda livros | no compose: `http://database-service:8080` |
+| `OCR_FOTOS_POR_MINUTO` | Limite de fotos por usuário | `3` |
+
+- **Só chats vinculados** e cujo vínculo seja o **id numérico do banco** (o do site). Um vínculo de exemplo, como `teste-1`, recebe a orientação de que a conta não está ligada a uma estante.
+- **Sem `GEMINI_API_KEY` no OCR**, ele devolve só o texto bruto: o bot responde que não conseguiu separar título e autor e **não salva nada**. Com a chave, o livro entra na estante; sem a chave no banco, o enriquecimento falha e o livro fica como o OCR leu.
+- O limite é por usuário (o vínculo é de um chat por usuário) e conta a foto, não o toque no botão. Duplicatas ainda não são detectadas: a mesma foto duas vezes cria dois livros.
+
 ### API para o front (conectar o Telegram)
 
 | Método e rota | O que faz | Resposta |
@@ -159,7 +180,9 @@ Qualquer mensagem de texto que não seja um comando (`/...`) é respondida pelo 
 
 Quando o usuário toca em "Iniciar" no bot, o `/start <código>` grava o vínculo. Se o código já foi usado ou expirou, o bot pede um novo link.
 
-### API para o database-service (notificações)
+### API de notificações (front e database-service)
+
+Hoje quem chama é o **front**, logo depois de salvar um livro pelo site. O bot não chama: livros salvos pela foto já recebem a resposta no próprio chat.
 
 Contrato combinado com quem cuida do `database-service` (campos `usuarioId`, `titulo` e `autor`). Ainda não há identificador de evento.
 

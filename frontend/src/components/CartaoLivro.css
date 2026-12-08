@@ -56,3 +56,50 @@
   border-radius: 999px;
   background: var(--status-reading);
 }
+
+.cartao-livro-ia {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.cartao-livro-detalhes {
+  margin-top: 8px;
+  padding: 0;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.cartao-livro-capa.clicavel {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.cartao-livro-capa.clicavel:hover {
+  transform: translateY(-3px);
+}
+
+.cartao-livro-capa.clicavel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cartao-livro-capa.clicavel {
+    transition: none;
+  }
+}

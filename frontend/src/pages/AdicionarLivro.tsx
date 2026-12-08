@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { modoDemonstracao, reconhecerLivro } from '../api/ocr'
+import { CameraFoto } from '../components/CameraFoto'
 import { Passos } from '../components/Passos'
 import { reduzirImagem } from '../utilitarios/imagem'
 import './AdicionarLivro.css'
@@ -21,6 +22,9 @@ export function AdicionarLivro() {
   const [lendo, setLendo] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [arrastando, setArrastando] = useState(false)
+  const [cameraAberta, setCameraAberta] = useState(false)
+  // Campo de arquivo com capture: no celular sem câmera ao vivo, abre o app da câmera
+  const entradaDaCamera = useRef<HTMLInputElement>(null)
 
   // A URL da pré-visualização é criada ao escolher o arquivo e liberada ao trocar ou sair da tela.
   const urlAtual = useRef<string | null>(null)
@@ -58,6 +62,12 @@ export function AdicionarLivro() {
     if (!lendo) escolher(evento.dataTransfer.files[0])
   }
 
+  // A câmera ao vivo só existe em localhost ou HTTPS. Fora disso (celular pelo IP da rede), usa o campo com capture.
+  function abrirCamera() {
+    if (typeof navigator.mediaDevices?.getUserMedia === 'function') setCameraAberta(true)
+    else entradaDaCamera.current?.click()
+  }
+
   async function reconhecer() {
     if (!arquivo) return
     setLendo(true)
@@ -79,7 +89,9 @@ export function AdicionarLivro() {
 
       <header>
         <h1>Adicionar livro via OCR</h1>
-        <p className="adicionar-descricao">Envie uma foto nítida da capa ou da lombada do livro.</p>
+        <p className="adicionar-descricao">
+          Envie uma foto nítida da capa ou da lombada do livro, ou tire uma agora com a câmera.
+        </p>
       </header>
 
       <label
@@ -107,6 +119,25 @@ export function AdicionarLivro() {
           </>
         )}
       </label>
+
+      <div className="adicionar-camera">
+        <span>ou</span>
+        <button type="button" className="botao" onClick={abrirCamera} disabled={lendo}>
+          Tirar foto com a câmera
+        </button>
+        <input
+          ref={entradaDaCamera}
+          type="file"
+          className="adicionar-input"
+          accept="image/*"
+          capture="environment"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(evento) => escolher(evento.target.files?.[0])}
+        />
+      </div>
+
+      {cameraAberta && <CameraFoto aoTirar={escolher} aoFechar={() => setCameraAberta(false)} />}
 
       {arquivo && (
         <p className="adicionar-arquivo">

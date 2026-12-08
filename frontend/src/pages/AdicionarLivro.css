@@ -88,3 +88,12 @@
   justify-content: flex-end;
   gap: 10px;
 }
+
+.adicionar-camera {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: -6px;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}

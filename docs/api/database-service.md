@@ -13,6 +13,9 @@ specs em `docs/specs/database-service/` (citadas em cada rota).
 (Usuario)-[:ESTANTE_PADRAO]->(Estante)        ← a padrão também tem HAS
 (Usuario:Biblioteca)                           ← BibliotecaNode extends UsuarioNode
 (Biblioteca)-[:FICA_EM]->(Cidade)-[:PERTENCE_A]->(Estado)   ← ids = códigos IBGE (7 e 2 dígitos)
+(Usuario)-[:SOLICITOU_AMIZADE {em}]->(Usuario)              ← pedido pendente
+(Usuario)-[:AMIGO {desde}]-(Usuario)                        ← sem direção: vale para os dois lados
+(Usuario)-[:MEMBRO_DE {desde}]->(Biblioteca)                ← cliente da biblioteca
 (Livro)-[:WRITTEN_BY]->(Autor)
 (Livro)-[:HAS_TAG]->(Tag)
 ```
@@ -62,6 +65,7 @@ Formato **Problem Details** (RFC 9457), que o Spring já suporta com `ProblemDet
 | `IllegalArgumentException` | `400` | Valor inválido para a regra (ex.: página atual maior que o total, prazo de 0 dias) |
 | `NoSuchElementException` | `404` | Recurso não existe **ou não é do usuário** (não revela dados de outras pessoas) |
 | `IllegalStateException` | `409` | Conflito com o estado atual (email repetido, livro já emprestado, apagar estante padrão) |
+| `AgenteIndisponivelException` | `503` | Agente de IA sem chave, fora do ar, sem cota ou sem resposta a tempo (nada é alterado) |
 
 ---
 
@@ -75,10 +79,12 @@ A separação entre usuário comum e biblioteca existe **só no CRUD**. As rotas
 | Método | Rota | Corpo | Resposta | Erros |
 | --- | --- | --- | --- | --- |
 | `POST` | `/usuario` | `NovoUsuario` | `201` `Usuario` | `400` nome/email inválido · `409` email já usado |
+| `GET` | `/usuario` | — | `200` `{ id, nome }[]` (só usuários comuns) | — |
 | `GET` | `/usuario/{usuarioId}` | — | `200` `Usuario` | `404` (também se o id for de uma biblioteca) |
 | `PATCH` | `/usuario/{usuarioId}` | `AtualizacaoUsuario` | `200` `Usuario` | `400` · `404` · `409` email já usado |
 | `DELETE` | `/usuario/{usuarioId}` | — | `204` | `404` (também se for biblioteca) |
 | `POST` | `/biblioteca` | `NovaBiblioteca` | `201` `Biblioteca` | `400` · `409` email já usado |
+| `GET` | `/biblioteca` | — | `200` `Biblioteca[]` | — |
 | `GET` | `/biblioteca/{bibliotecaId}` | — | `200` `Biblioteca` | `404` (também se o id for de usuário comum) |
 | `PATCH` | `/biblioteca/{bibliotecaId}` | `AtualizacaoBiblioteca` | `200` `Biblioteca` | `400` · `404` · `409` |
 | `DELETE` | `/biblioteca/{bibliotecaId}` | — | `204` | `404` |
@@ -86,7 +92,31 @@ A separação entre usuário comum e biblioteca existe **só no CRUD**. As rotas
 - O usuário (e a biblioteca) já nasce com a estante padrão "Minha estante".
 - O email é único entre usuários **e** bibliotecas.
 - `PATCH`: campo ausente ou `null` = não alterar.
+- As listas `GET /usuario` e `GET /biblioteca` vêm em ordem alfabética. A de usuários não traz email.
 - `GET /usuario/{id}` com id de biblioteca responde `404` com `detail` indicando `/biblioteca/{id}`.
+
+## Amigos e membros
+
+Specs: `AmizadeService.md` e `MembroService.md`. Só **usuários comuns** têm amigos e viram membros de bibliotecas.
+
+| Método | Rota | Corpo | Resposta | Erros |
+| --- | --- | --- | --- | --- |
+| `POST` | `/usuario/{usuarioId}/solicitacao-amizade` | `NovaSolicitacaoAmizade` | `201` `Amizade` | `400` para si mesmo · `404` (também se for biblioteca) · `409` já são amigos ou pedido já enviado |
+| `GET` | `/usuario/{usuarioId}/solicitacao-amizade/recebidas` | — | `200` `SolicitacaoAmizade[]` | `404` |
+| `GET` | `/usuario/{usuarioId}/solicitacao-amizade/enviadas` | — | `200` `SolicitacaoAmizade[]` | `404` |
+| `POST` | `/usuario/{usuarioId}/solicitacao-amizade/{solicitanteId}/aceite` | — | `200` `Amizade` | `404` não há pedido dessa pessoa |
+| `DELETE` | `/usuario/{usuarioId}/solicitacao-amizade/{outroId}` | — | `204` | `404` não há pedido |
+| `GET` | `/usuario/{usuarioId}/amigo` | — | `200` `Amigo[]` | `404` |
+| `DELETE` | `/usuario/{usuarioId}/amigo/{amigoId}` | — | `204` | `404` não são amigos |
+| `PUT` | `/usuario/{usuarioId}/biblioteca/{bibliotecaId}` | — | `204` (repetir não é erro) | `404` usuário ou biblioteca |
+| `DELETE` | `/usuario/{usuarioId}/biblioteca/{bibliotecaId}` | — | `204` | `404` não é membro |
+| `GET` | `/usuario/{usuarioId}/biblioteca` | — | `200` `BibliotecaDoUsuario[]` | `404` |
+| `GET` | `/biblioteca/{bibliotecaId}/membro` | — | `200` `Membro[]` | `404` |
+
+- Pedir amizade para quem **já tinha pedido** vira amizade na hora (`"estado": "amigos"` na resposta do `POST`).
+- O `DELETE` da solicitação **recusa** (quem recebeu) ou **cancela** (quem enviou). Pode pedir de novo depois.
+- Virar membro é direto: a biblioteca não aprova.
+- Desfazer a amizade ou sair da biblioteca não afeta empréstimos ativos.
 
 ## Estantes
 
@@ -137,13 +167,53 @@ Autores e tags:
 O `POST` de livro é o passo final do fluxo do OCR: o frontend recebe título/autor do ocr-service, o usuário confirma
 na tela "Confirmar livro" e o frontend envia o `NovoLivro` para cá.
 
+### Enriquecimento por agente de IA
+
+| Método | Rota | Corpo | Resposta | Erros |
+| --- | --- | --- | --- | --- |
+| `POST` | `/usuario/{usuarioId}/livro/{livroId}/enriquecimento` | `PedidoEnriquecimento` (opcional) | `200` `Enriquecimento` | `400` · `404` não é do usuário · `503` agente indisponível |
+
+O **agente enriquecedor** (Gemini, `gemini-3.5-flash-lite`) completa um livro que **já foi identificado** pelo OCR e pelo
+usuário. Ele não decide qual é o livro: consulta catálogos para achar a edição e preenche **sinopse, ISBN, páginas, editora,
+autores e tags**.
+- **Ferramentas do agente** (function calling): `buscarEdicoes` (Google Books, por título, autor e editora) e `consultarIsbn`
+  (BrasilAPI). O modelo decide quais usar, em até 6 rodadas.
+- **O modelo propõe, o código confere:** ISBN, páginas e editora só saem de um catálogo, e só se título, autor, volume e
+  editora forem confirmados por um catálogo e contraditos por nenhum. ISBN não confirmado é descartado.
+- **Fonte de cada campo** em `fontes`: `"catalogo"` (conferido) ou `"ia"` (gerado pelo modelo).
+- **Edição digital**: o agente prefere a impressa; se só achar e-book, preenche e avisa com `edicaoDigital: true` (ISBN e
+  páginas podem não ser os do exemplar físico).
+- **Só preenche campos vazios**: nunca sobrescreve o que o usuário cadastrou. Para corrigir, use o `PATCH` do livro.
+- `textoBruto` (texto do OCR) só ajuda a achar a edição. O front chama a rota **depois** de salvar o livro; ela pode levar
+  mais de 15 segundos.
+- Configuração: `GOOGLE_BOOKS_API_KEY` (opcional; sem ela não há busca por título, só consulta por ISBN),
+  `GEMINI_API_KEY` (sem ela a rota responde `503`) e `GEMINI_MODELO` (opcional).
+
+```json
+// PedidoEnriquecimento (corpo opcional)
+{ "textoBruto": "MEMORIAS DO SUBSOLO DOSTOIEVSKI EDITORA 34" }
+
+// Enriquecimento
+{
+  "livro": { "id": 8, "titulo": "Memórias do Subsolo", "sinopse": "...", "isbn": "9788573261585", "...": "..." },
+  "camposPreenchidos": ["sinopse", "isbn", "paginas", "tags"],
+  "fontes": { "sinopse": "ia", "isbn": "catalogo", "paginas": "catalogo", "tags": "ia" },
+  "encontradoNoCatalogo": true,
+  "edicaoDigital": false,
+  "consultas": ["Google Books: \"Memórias do Subsolo\", Dostoiévski, Editora 34 -> 1 edições",
+                "BrasilAPI: ISBN 9788573261585 -> Memórias do subsolo"],
+  "modelo": "gemini-3.5-flash-lite",
+  "aviso": "Campos com fonte \"ia\" são gerados por IA: confira antes de confiar. Corrija pelo PATCH do livro."
+}
+```
+
 ## Empréstimos
 
 Spec: `EmprestimoService.md` e `EmprestimoRelationship.md`.
 
 | Método | Rota | Corpo | Resposta | Erros |
 | --- | --- | --- | --- | --- |
-| `POST` | `/usuario/{donoId}/livro/{livroId}/emprestimo` | `NovoEmprestimo` | `201` `Emprestimo` | `400` data/mesmo usuário · `404` · `409` já emprestado |
+| `POST` | `/usuario/{donoId}/livro/{livroId}/emprestimo` | `NovoEmprestimo` | `201` `Emprestimo` | `400` data/mesmo usuário · `404` · `409` já emprestado ou sem vínculo |
 | `POST` | `/usuario/{donoId}/livro/{livroId}/emprestimo/devolucao` | `Devolucao` (opcional) | `200` `Emprestimo` | `400` data · `404` · `409` não está emprestado |
 | `GET` | `/usuario/{donoId}/livro/{livroId}/emprestimo` | — | `200` `Emprestimo[]` (histórico, mais recente primeiro) | `404` |
 | `GET` | `/usuario/{usuarioId}/emprestimo` | — | `200` `EmprestimoDoUsuario[]` (ativos, dono e mutuário) | `404` |
@@ -158,6 +228,8 @@ não uma edição livre de campos. As rotas `/emprestimo/vencendo` e `/vencidos`
 - O empréstimo começa **hoje** e a data prevista tem que ser depois de hoje (prazo mínimo de 1 dia).
 - A leitura de quem pegou o livro começa em `quero-ler`, página 0. Se a mesma pessoa já pegou **este livro** antes,
   a leitura continua de onde parou no último empréstimo dela (status, página e data de conclusão).
+- Só se empresta para **amigos** ou, se o dono for biblioteca, para **membros** dela (`409` sem esse vínculo). O vínculo
+  só é exigido ao emprestar.
 - Só o dono empresta, devolve e vê o histórico; para outra pessoa o livro "não existe" (`404`).
 - `/usuario/{usuarioId}/emprestimo` (e `/vencendo`, `/vencidos`) lista só empréstimos **ativos** do usuário, dos dois
   lados: livros dele que estão com outra pessoa (`papel: "dono"`) e livros que ele pegou (`papel: "mutuario"`),
@@ -224,6 +296,7 @@ Os DTOs são `record`s Java no pacote `dto`, separados das entidades. Os de entr
 | `tags` | string[] | não | nomes das tags (ex.: gênero) |
 | `isbn` | string | não | |
 | `volume` | string | não | |
+| `editora` | string | não | até 120 caracteres (o OCR lê da capa) |
 | `paginas` | int | não | ≥ 0; `0` = sem total |
 | `sinopse` | string | não | |
 | `estanteId` | long | não | sem ela, vai para a estante padrão |
@@ -235,7 +308,7 @@ Os DTOs são `record`s Java no pacote `dto`, separados das entidades. Os de entr
 | `titulo` | string | não pode ser só espaços |
 | `autores` | string[] | substitui a lista inteira (`[]` remove todos) |
 | `tags` | string[] | substitui a lista inteira (`[]` remove todas) |
-| `isbn`, `volume`, `sinopse` | string | `""` apaga o campo |
+| `isbn`, `volume`, `editora`, `sinopse` | string | `""` apaga o campo |
 | `paginas` | int | ≥ 0; `0` remove o total |
 
 **`Leitura`**
@@ -249,6 +322,11 @@ Os DTOs são `record`s Java no pacote `dto`, separados das entidades. Os de entr
 | --- | --- | --- | --- |
 | `mutuarioId` | long | sim | quem pega o livro |
 | `dataPrevistaDevolucao` | data | sim | depois de hoje; o empréstimo começa hoje |
+
+**`NovaSolicitacaoAmizade`**
+| Campo | Tipo | Obrigatório | Observação |
+| --- | --- | --- | --- |
+| `destinatarioId` | long | sim | para quem é o pedido |
 
 **`Devolucao`**
 | Campo | Tipo | Obrigatório | Observação |
@@ -276,6 +354,31 @@ livro pode ser uma biblioteca).
 }
 ```
 
+**`Amizade`** (a outra pessoa vem em `usuario`; `estado` é `"pendente"` ou `"amigos"`)
+```json
+{ "estado": "pendente", "usuario": { "id": 2, "nome": "Bruno" } }
+```
+
+**`SolicitacaoAmizade`** (`id` e `nome` são da outra pessoa)
+```json
+{ "id": 2, "nome": "Bruno", "solicitadaEm": "2026-03-10", "amigosEmComum": 3 }
+```
+
+**`Amigo`**
+```json
+{ "id": 2, "nome": "Bruno", "desde": "2026-03-10", "amigosEmComum": 3 }
+```
+
+**`BibliotecaDoUsuario`**
+```json
+{ "id": 4, "nome": "Biblioteca Inatel", "cidade": "Santa Rita do Sapucaí", "estado": "MG", "desde": "2026-03-10" }
+```
+
+**`Membro`**
+```json
+{ "id": 1, "nome": "Ana Souza", "desde": "2026-03-10" }
+```
+
 **`Estante`**
 ```json
 { "id": 10, "nome": "Minha estante", "padrao": true, "virtual": false }
@@ -300,7 +403,7 @@ A estante virtual vem com `"id": null`, `"nome": "Emprestados comigo"`, `"padrao
 ```json
 {
   "id": 5, "titulo": "Memórias do Subsolo", "autores": ["Fiódor Dostoiévski"], "tags": ["romance"],
-  "isbn": "9788573261974", "volume": null, "paginas": 152, "sinopse": "...",
+  "isbn": "9788573261974", "volume": null, "editora": "Editora 34", "paginas": 152, "sinopse": "...",
   "dataDeAdicao": "2026-03-10T14:30:00-03:00",
   "dono": { "id": 1, "nome": "Ana Souza" },
   "estante": { "id": 10, "nome": "Minha estante" },
@@ -346,7 +449,7 @@ A estante virtual vem com `"id": null`, `"nome": "Emprestados comigo"`, `"padrao
 
 - Autenticação (o usuário vem da rota).
 - Perda de histórico ao apagar: apagar um usuário ou um livro apaga os empréstimos (e as leituras guardadas neles).
-- Relações entre usuários: `AMIGO` (usuários comuns) e `SEGUE` (cliente → biblioteca).
-- Recomendações e enriquecimento por agente de IA.
+- Buscar usuários e bibliotecas por nome ou email (hoje só se listam todos).
+- Recomendações por agente de IA.
 - Paginação das listas.
 - Diferenciar autores homônimos (hoje o mesmo nome é o mesmo autor).

@@ -1,0 +1,96 @@
+.emprestimos {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 880px;
+}
+
+.emprestimos h1 {
+  font-size: 1.35rem;
+}
+
+.emprestimos-descricao {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.emprestimos-secao {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.emprestimos-secao h2 {
+  font-size: 1.02rem;
+}
+
+.emprestimos-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emprestimo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.emprestimo:last-child {
+  border-bottom: 0;
+}
+
+.emprestimo-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 200px;
+}
+
+.emprestimo-texto strong {
+  font-size: 0.9rem;
+}
+
+.emprestimo-texto span {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.emprestimo-prazo {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.emprestimo-prazo.vencendo {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.emprestimo-prazo.vencido {
+  background: var(--status-loan-bg);
+  color: var(--status-loan);
+}
+
+.emprestimos-vazio {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.emprestimos-erro {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--status-loan-bg);
+  color: var(--status-loan);
+  font-size: 0.85rem;
+  font-weight: 600;
+}

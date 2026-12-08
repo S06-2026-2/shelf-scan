@@ -17,9 +17,35 @@ spring:
     neo4j:
       database: neo4j
 
+app:
+  cors:
+    # Origens do front autorizadas a chamar a API (separe várias por vírgula)
+    origens-permitidas: ${CORS_ORIGENS_PERMITIDAS:http://localhost:5173}
+
 # Expõe endpoints de status da aplicação
 management:
   endpoints:
     web:
       exposure:
         include: "health,info"
+
+# Agente de IA que enriquece os livros (sinopse, ISBN, páginas, autores, tags) via Gemini.
+# Sem GEMINI_API_KEY o agente fica desligado: a rota de enriquecimento responde 503 e o resto funciona.
+agente:
+  enriquecedor:
+    api-key: ${GEMINI_API_KEY:}
+    modelo: ${GEMINI_MODELO:gemini-3.5-flash-lite}
+    url: https://generativelanguage.googleapis.com/v1beta
+    tempo-limite: 20s
+  # OpenRouter (API compatível com a da OpenAI). Com OPENROUTER_API_KEY, o agente usa ela no lugar do Gemini.
+  openrouter:
+    api-key: ${OPENROUTER_API_KEY:}
+    modelo: ${OPENROUTER_MODELO:anthropic/claude-haiku-5.5}
+    url: https://openrouter.ai/api/v1
+    tempo-limite: 20s
+  # Catálogos que o agente consulta. Sem GOOGLE_BOOKS_API_KEY ele não busca por título, só consulta ISBN na BrasilAPI.
+  catalogo:
+    google-books-url: https://www.googleapis.com/books/v1
+    google-books-api-key: ${GOOGLE_BOOKS_API_KEY:}
+    brasil-api-url: https://brasilapi.com.br/api
+    tempo-limite: 8s

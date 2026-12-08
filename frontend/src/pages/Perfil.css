@@ -69,11 +69,6 @@
   list-style: none;
 }
 
-.botao-pequeno {
-  padding: 6px 11px;
-  font-size: 0.76rem;
-}
-
 /* solicitações */
 .perfil-pedido {
   display: flex;
@@ -194,4 +189,38 @@
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+}
+
+.perfil-vazio {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.perfil-erro {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--status-loan-bg);
+  color: var(--status-loan);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.perfil-adicionar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.perfil-adicionar select {
+  min-width: 240px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
 }
